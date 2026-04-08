@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Arsenicosis Risk Assessment Tool</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Teachable Machine Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest"></script>
+</head>
+
+<body class="bg-gray-100 flex flex-col min-h-screen">
+
+  <!-- Container -->
+  <div class="flex-grow flex items-center justify-center p-4">
+    <div class="bg-white shadow-xl rounded-2xl p-6 max-w-md w-full">
+
+      <h1 class="text-2xl font-bold text-center text-gray-800 mb-2">
+        Arsenicosis Risk Assessment
+      </h1>
+      <p class="text-sm text-gray-500 text-center mb-4">
+        Upload or capture an image of palm or sole
+      </p>
+
+      <!-- Upload -->
+      <input type="file" accept="image/*" id="uploadInput"
+        class="w-full mb-3 p-2 border rounded-lg">
+
+      <!-- Camera -->
+      <button onclick="startCamera()"
+        class="w-full bg-blue-600 text-white py-2 rounded-lg mb-3 hover:bg-blue-700">
+        Use Camera
+      </button>
+
+      <!-- Video Preview -->
+      <video id="video" autoplay playsinline class="hidden w-full rounded-lg mb-3"></video>
+
+      <!-- Capture -->
+      <button onclick="captureImage()"
+        class="hidden w-full bg-green-600 text-white py-2 rounded-lg mb-3 hover:bg-green-700"
+        id="captureBtn">
+        Capture Photo
+      </button>
+
+      <!-- Image Display -->
+      <img id="preview" class="w-full rounded-lg mb-3 hidden"/>
+
+      <!-- Predict Button -->
+      <button onclick="predict()"
+        class="w-full bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700">
+        Analyze Image
+      </button>
+
+      <!-- Result -->
+      <div id="result" class="mt-4 text-center text-lg font-semibold text-gray-800"></div>
+
+    </div>
+  </div>
+
+  <!-- Disclaimer -->
+  <footer class="text-center text-xs text-gray-500 p-4">
+    <p>
+      <strong>Research Disclaimer:</strong> This tool is intended for research and assessment support only.
+      It is not a diagnostic device and should not be used for clinical decision-making.
+      Please consult qualified healthcare professionals for medical advice.
+    </p>
+  </footer>
+
+<script>
+  const URL = "https://teachablemachine.withgoogle.com/models/DdAoVU8ip/";
+  let model, webcamStream;
+
+  async function loadModel() {
+    const modelURL = URL + "model.json";
+    const metadataURL = URL + "metadata.json";
+    model = await tmImage.load(modelURL, metadataURL);
+  }
+
+  loadModel();
+
+  // Upload Image
+  document.getElementById("uploadInput").addEventListener("change", function(event) {
+    const file = event.target.files[0];
+    const img = document.getElementById("preview");
+    img.src = URL.createObjectURL(file);
+    img.classList.remove("hidden");
+  });
+
+  // Start Camera
+  async function startCamera() {
+    const video = document.getElementById("video");
+    const captureBtn = document.getElementById("captureBtn");
+
+    webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    video.srcObject = webcamStream;
+
+    video.classList.remove("hidden");
+    captureBtn.classList.remove("hidden");
+  }
+
+  // Capture Image
+  function captureImage() {
+    const video = document.getElementById("video");
+    const canvas = document.createElement("canvas");
+    const preview = document.getElementById("preview");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+
+    preview.src = canvas.toDataURL("image/png");
+    preview.classList.remove("hidden");
+
+    // Stop camera
+    webcamStream.getTracks().forEach(track => track.stop());
+    video.classList.add("hidden");
+    document.getElementById("captureBtn").classList.add("hidden");
+  }
+
+  // Prediction
+  async function predict() {
+    const img = document.getElementById("preview");
+
+    if (!img.src) {
+      alert("Please upload or capture an image first.");
+      return;
+    }
+
+    const prediction = await model.predict(img);
+
+    // Assuming binary classification (Arsenicosis vs Normal)
+    let arsenicProb = 0;
+
+    prediction.forEach(p => {
+      if (p.className.toLowerCase().includes("arsenic")) {
+        arsenicProb = p.probability;
+      }
+    });
+
+    const percentage = (arsenicProb * 100).toFixed(2);
+
+    document.getElementById("result").innerHTML =
+      `Arsenicosis Probability: <span class="text-red-600">${percentage}%</span>`;
+  }
+</script>
+
+</body>
+</html>
